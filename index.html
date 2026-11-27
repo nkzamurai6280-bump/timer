@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>分割タイマー</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="分割タイマー">
+<meta name="theme-color" content="#14202b">
+<style>
+:root{--bg:#e9eef2;--surface:#fff;--ink:#14202b;--sub:#5b6b78;--line:#c9d3db;--accent:#14202b;--on-accent:#fff;--warn:#c2381a;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1a22;--surface:#17252f;--ink:#e8eef2;--sub:#8fa1af;--line:#2a3a48;--accent:#e8eef2;--on-accent:#0f1a22;--warn:#ff7a59;color-scheme:dark}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Hiragino Sans","Yu Gothic UI","Noto Sans JP",system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+main{max-width:640px;margin:0 auto;padding:16px 16px 40px}
+h1{font-size:18px;margin:4px 0 14px;font-weight:700}
+.num{font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+.card{background:var(--surface);border-radius:14px;padding:16px;margin-bottom:14px}
+.display{text-align:center;padding:22px 16px 18px}
+.cur-name{font-size:15px;color:var(--sub);min-height:22px;display:flex;align-items:center;justify-content:center;gap:8px}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+.cur-time{font-size:clamp(64px,22vw,112px);font-weight:700;line-height:1.05;letter-spacing:-.02em}
+.row2{display:flex;justify-content:space-between;font-size:13px;color:var(--sub);margin-top:12px;gap:8px}
+.row2 b{color:var(--ink);font-weight:600}
+.timeline{position:relative;display:flex;height:34px;border-radius:8px;overflow:hidden;background:var(--line);margin:16px 0 6px}
+.timeline .seg{height:100%;opacity:.35;transition:opacity .2s;min-width:2px}
+.timeline .seg.on{opacity:1}
+.timeline .seg.past{opacity:.7}
+.head{position:absolute;top:-4px;bottom:-4px;width:3px;background:var(--ink);border-radius:2px;left:0;box-shadow:0 0 0 2px var(--surface)}
+.ctrl{display:flex;gap:10px;margin-top:14px}
+button{font:inherit;color:inherit;cursor:pointer}
+.btn{flex:1;border:1px solid var(--line);background:transparent;border-radius:12px;padding:14px 8px;font-weight:600;font-size:15px}
+.btn.main{flex:2;background:var(--accent);color:var(--on-accent);border-color:var(--accent);font-size:17px}
+.btn:active{transform:scale(.98)}
+.btn:focus-visible,input:focus-visible,.ic:focus-visible{outline:3px solid #4b7bec;outline-offset:2px}
+.label{font-size:13px;color:var(--sub);margin:0 0 8px}
+.total{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+input[type=number]{width:62px;font:inherit;font-size:16px;padding:9px 6px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--ink);text-align:right}
+input[type=text]{flex:1;min-width:0;font:inherit;font-size:16px;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:transparent;color:var(--ink)}
+.seg-row{display:flex;align-items:center;gap:6px;padding:10px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.seg-row:first-of-type{border-top:0}
+.seg-row .dur{display:flex;align-items:center;gap:4px;font-size:13px;color:var(--sub)}
+.seg-row input[type=number]{width:54px}
+.seg-row input[type=color]{width:26px;height:26px;border:0;padding:0;background:none;border-radius:50%;flex:none}
+.acts{display:flex;margin-left:auto}
+.ic{border:0;background:transparent;width:34px;height:34px;border-radius:8px;font-size:16px;color:var(--sub)}
+.ic:hover{background:var(--bg)}
+.sum{font-size:13px;margin-top:10px;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.sum .over{color:var(--warn);font-weight:700}
+.opts{display:flex;gap:16px;flex-wrap:wrap;font-size:14px}
+.opts label{display:flex;align-items:center;gap:6px}
+.add{width:100%;margin-top:6px}
+body.running .editor{opacity:.45;pointer-events:none}
+.finished .cur-time{color:var(--warn)}
+</style>
+</head>
+<body>
+<main>
+<h1>分割タイマー</h1>
+
+<section class="card display" aria-live="off">
+  <div class="cur-name"><span class="dot" id="curDot"></span><span id="curName">準備完了</span></div>
+  <div class="cur-time num" id="curTime">00:00</div>
+  <div class="timeline" id="timeline"><div class="head" id="head"></div></div>
+  <div class="row2">
+    <span>全体の残り <b class="num" id="totRem">--:--</b></span>
+    <span id="nextInfo">次: -</span>
+  </div>
+  <div class="ctrl">
+    <button class="btn" id="prev" aria-label="前の区間">⏮</button>
+    <button class="btn main" id="toggle">スタート</button>
+    <button class="btn" id="next" aria-label="次の区間">⏭</button>
+  </div>
+  <div class="ctrl"><button class="btn" id="reset">リセット</button></div>
+</section>
+
+<div class="editor">
+<section class="card">
+  <p class="label">全体の時間</p>
+  <div class="total">
+    <input type="number" id="tH" min="0" max="99" inputmode="numeric" aria-label="時間">時間
+    <input type="number" id="tM" min="0" max="59" inputmode="numeric" aria-label="分">分
+    <input type="number" id="tS" min="0" max="59" inputmode="numeric" aria-label="秒">秒
+  </div>
+</section>
+
+<section class="card">
+  <p class="label">区間（上から順に進みます）</p>
+  <div id="segs"></div>
+  <button class="btn add" id="add">＋ 区間を追加</button>
+  <div class="sum num"><span id="sumTxt"></span><span id="sumFree"></span></div>
+</section>
+
+<section class="card">
+  <p class="label">通知</p>
+  <div class="opts">
+    <label><input type="checkbox" id="oSnd">音</label>
+    <label><input type="checkbox" id="oVib">バイブ</label>
+    <label><input type="checkbox" id="oWake">画面を消さない</label>
+    <label><input type="checkbox" id="oAuto">区間を自動で進める</label>
+  </div>
+</section>
+</div>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+const PALETTE = ['#29a6a6','#f3a712','#4b7bec','#e4572e','#8e6bbf','#3aa76d'];
+const KEY = 'split-timer-v1';
+const DEF = {total:3600, segs:[{n:'導入',d:300,c:PALETTE[0]},{n:'本編',d:2400,c:PALETTE[1]},{n:'まとめ',d:600,c:PALETTE[2]}], snd:true, vib:true, wake:true, auto:true};
+let S;
+try { S = Object.assign({}, DEF, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch(e) { S = structuredClone(DEF); }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e){} };
+
+// ---- 時間状態 ----
+let on = false, t0 = 0, base = 0, lastIdx = -2, finished = false, wl = null, actx = null;
+const el = () => base + (on ? performance.now() - t0 : 0);
+const sumSegs = () => S.segs.reduce((a,s) => a + s.d, 0);
+const fmt = sec => { sec = Math.max(0, Math.ceil(sec)); const h = Math.floor(sec/3600), m = Math.floor(sec%3600/60), s = sec%60;
+  const p = n => String(n).padStart(2,'0'); return h ? `${h}:${p(m)}:${p(s)}` : `${p(m)}:${p(s)}`; };
+
+function locate(sec) { // 経過秒 → {idx, start, end}
+  let acc = 0;
+  for (let i = 0; i < S.segs.length; i++) { const d = S.segs[i].d; if (sec < acc + d) return {idx:i, start:acc, end:acc + d}; acc += d; }
+  return {idx:S.segs.length, start:acc, end:S.total}; // 余り時間
+}
+
+// ---- 描画: 設定 ----
+function renderSegs() {
+  $('#segs').innerHTML = S.segs.map((s,i) => `
+    <div class="seg-row" data-i="${i}">
+      <input type="color" value="${s.c}" data-f="c" aria-label="色">
+      <input type="text" value="${s.n.replace(/"/g,'&quot;')}" data-f="n" placeholder="区間名" aria-label="区間名">
+      <span class="dur"><input type="number" class="num" min="0" max="999" value="${Math.floor(s.d/60)}" data-f="m" inputmode="numeric" aria-label="分">分
+      <input type="number" class="num" min="0" max="59" value="${s.d%60}" data-f="s" inputmode="numeric" aria-label="秒">秒</span>
+      <span class="acts">
+        <button class="ic" data-a="up" aria-label="上へ">↑</button>
+        <button class="ic" data-a="down" aria-label="下へ">↓</button>
+        <button class="ic" data-a="del" aria-label="削除">✕</button>
+      </span>
+    </div>`).join('');
+  renderTotals();
+}
+function renderTotals() {
+  $('#tH').value = Math.floor(S.total/3600); $('#tM').value = Math.floor(S.total%3600/60); $('#tS').value = S.total%60;
+  renderBar(); renderSum(); tick();
+}
+function renderSum() {
+  const used = sumSegs(), free = S.total - used;
+  $('#sumTxt').textContent = `区間の合計 ${fmt(used)} / 全体 ${fmt(S.total)}`;
+  const f = $('#sumFree');
+  f.className = free < 0 ? 'over' : '';
+  f.textContent = free < 0 ? `${fmt(-free)} 超過（超えた分は実行されません）` : `余り ${fmt(free)}`;
+}
+function renderBar() {
+  const T = Math.max(S.total, 1), tl = $('#timeline'), head = $('#head');
+  tl.innerHTML = '';
+  S.segs.forEach((s,i) => { const d = document.createElement('div'); d.className = 'seg'; d.dataset.i = i;
+    d.style.cssText = `width:${Math.min(s.d, T)/T*100}%;background:${s.c}`; tl.appendChild(d); });
+  tl.appendChild(head);
+}
+
+// ---- 描画: 実行 ----
+function tick() {
+  const T = S.total, e = Math.min(el()/1000, T);
+  const loc = locate(e), inSeg = loc.idx < S.segs.length;
+  const seg = S.segs[loc.idx];
+  if (e >= T && !finished && (on || base > 0)) { finish(); }
+  const done = e >= T && T > 0;
+  $('#curName').textContent = done ? '終了' : inSeg ? (seg.n || `区間 ${loc.idx+1}`) : (e > 0 || on ? '余り時間' : '準備完了');
+  $('#curDot').style.background = inSeg && !done ? seg.c : 'var(--line)';
+  $('#curTime').textContent = fmt(done ? 0 : (inSeg || e > 0 || on ? loc.end - e : (S.segs[0] ? S.segs[0].d : T)));
+  if (!on && base === 0 && S.segs[0]) $('#curTime').textContent = fmt(S.segs[0].d);
+  $('#totRem').textContent = fmt(T - e);
+  const nxt = S.segs[loc.idx + 1];
+  $('#nextInfo').textContent = done ? '' : inSeg ? (nxt ? `次: ${nxt.n || '区間 ' + (loc.idx+2)}（${fmt(nxt.d)}）` : (sumSegs() < T ? '次: 余り時間' : '最後の区間')) : '最後の区間';
+  $('#head').style.left = `calc(${e / Math.max(T,1) * 100}% - 1px)`;
+  document.querySelectorAll('.timeline .seg').forEach((d,i) => { d.classList.toggle('on', i === loc.idx && !done); d.classList.toggle('past', i < loc.idx); });
+  document.body.classList.toggle('finished', done);
+  if (on && loc.idx !== lastIdx && lastIdx !== -2 && !done) { notify(1); if (!S.auto) pauseAtBoundary(); }
+  lastIdx = loc.idx;
+}
+let timer = null;
+function loop() { tick(); }
+
+// ---- 操作 ----
+function start() {
+  if (S.total <= 0) return;
+  if (finished) { reset(); }
+  ensureAudio(); on = true; t0 = performance.now(); lastIdx = locate(base/1000).idx;
+  $('#toggle').textContent = '一時停止'; document.body.classList.add('running');
+  timer = setInterval(loop, 100); lockWake(); tick();
+}
+function pause() { base = el(); on = false; clearInterval(timer); $('#toggle').textContent = base > 0 ? '再開' : 'スタート'; document.body.classList.remove('running'); unlockWake(); tick(); }
+function pauseAtBoundary() { pause(); }
+function reset() { on = false; clearInterval(timer); base = 0; finished = false; lastIdx = -2; $('#toggle').textContent = 'スタート'; document.body.classList.remove('running'); unlockWake(); tick(); }
+function jump(dir) { // 区間移動
+  const cur = el()/1000, loc = locate(Math.min(cur, S.total - 0.001));
+  let target;
+  if (dir > 0) target = loc.end; else target = (cur - loc.start > 3 || loc.idx === 0) ? loc.start : locate(loc.start - 0.001).start;
+  target = Math.max(0, Math.min(target, S.total));
+  base = target * 1000; t0 = performance.now(); finished = false; lastIdx = locate(target).idx; tick();
+}
+function finish() { finished = true; on = false; clearInterval(timer); base = S.total * 1000; $('#toggle').textContent = 'もう一度'; document.body.classList.remove('running'); notify(3); unlockWake(); }
+
+// ---- 通知 ----
+function ensureAudio() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch(e){} }
+function notify(n) {
+  if (S.vib && navigator.vibrate) navigator.vibrate(Array.from({length:n*2-1}, (_,i) => i % 2 ? 100 : 250));
+  if (S.snd && actx) for (let i = 0; i < n; i++) {
+    const o = actx.createOscillator(), g = actx.createGain(), t = actx.currentTime + i * 0.35;
+    o.frequency.value = n > 1 ? 880 : 660; o.connect(g); g.connect(actx.destination);
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.35, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
+    o.start(t); o.stop(t + 0.3);
+  }
+}
+async function lockWake() { if (!S.wake || !('wakeLock' in navigator)) return; try { wl = await navigator.wakeLock.request('screen'); } catch(e){} }
+function unlockWake() { if (wl) { wl.release().catch(()=>{}); wl = null; } }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { if (on) lockWake(); tick(); } });
+
+// ---- イベント ----
+$('#toggle').onclick = () => on ? pause() : start();
+$('#reset').onclick = reset;
+$('#next').onclick = () => jump(1);
+$('#prev').onclick = () => jump(-1);
+$('#add').onclick = () => { S.segs.push({n:`区間 ${S.segs.length+1}`, d:300, c:PALETTE[S.segs.length % PALETTE.length]}); save(); renderSegs(); };
+const setTotal = () => { S.total = (+$('#tH').value||0)*3600 + (+$('#tM').value||0)*60 + (+$('#tS').value||0); save(); renderBar(); renderSum(); tick(); };
+['#tH','#tM','#tS'].forEach(s => $(s).addEventListener('input', setTotal));
+$('#segs').addEventListener('input', e => {
+  const row = e.target.closest('.seg-row'); if (!row) return;
+  const s = S.segs[+row.dataset.i], f = e.target.dataset.f;
+  if (f === 'n') s.n = e.target.value; else if (f === 'c') s.c = e.target.value;
+  else { const m = +row.querySelector('[data-f=m]').value || 0, sec = +row.querySelector('[data-f=s]').value || 0; s.d = m*60 + sec; }
+  save(); renderBar(); renderSum(); tick();
+});
+$('#segs').addEventListener('click', e => {
+  const b = e.target.closest('[data-a]'); if (!b) return;
+  const i = +b.closest('.seg-row').dataset.i, a = b.dataset.a;
+  if (a === 'del') S.segs.splice(i,1);
+  else { const j = a === 'up' ? i-1 : i+1; if (j < 0 || j >= S.segs.length) return; [S.segs[i], S.segs[j]] = [S.segs[j], S.segs[i]]; }
+  save(); renderSegs();
+});
+[['#oSnd','snd'],['#oVib','vib'],['#oWake','wake'],['#oAuto','auto']].forEach(([id,k]) => { $(id).checked = S[k]; $(id).onchange = e => { S[k] = e.target.checked; save(); }; });
+
+renderSegs();
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
