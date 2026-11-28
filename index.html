@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>分割タイマー</title>
-<link rel="manifest" href="manifest.webmanifest?v=2">
-<link rel="icon" href="icon.svg?v=2" type="image/svg+xml">
-<link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="分割タイマー">
 <meta name="theme-color" content="#14202b">
@@ -91,7 +91,7 @@ body.running .editor{opacity:.45;pointer-events:none}
 <section class="card">
   <p class="label">区間（上から順に進みます）</p>
   <div id="segs"></div>
-  <button class="btn add" id="add">＋ 区間を追加</button>
+  <div class="ctrl"><button class="btn" id="split">全体を均等に分割</button><button class="btn" id="add">＋ 区間を追加</button></div>
   <div class="sum num"><span id="sumTxt"></span><span id="sumFree"></span></div>
 </section>
 
@@ -227,6 +227,12 @@ $('#toggle').onclick = () => on ? pause() : start();
 $('#reset').onclick = reset;
 $('#next').onclick = () => jump(1);
 $('#prev').onclick = () => jump(-1);
+$('#split').onclick = () => {
+  const n = S.segs.length; if (!n || S.total <= 0) return;
+  const q = Math.floor(S.total / n), r = S.total - q * n; // 端数は先頭の区間から1秒ずつ配分
+  S.segs.forEach((g, i) => g.d = q + (i < r ? 1 : 0));
+  save(); renderSegs();
+};
 $('#add').onclick = () => { S.segs.push({n:`区間 ${S.segs.length+1}`, d:300, c:PALETTE[S.segs.length % PALETTE.length]}); save(); renderSegs(); };
 const setTotal = () => { S.total = (+$('#tH').value||0)*3600 + (+$('#tM').value||0)*60 + (+$('#tS').value||0); save(); renderBar(); renderSum(); tick(); };
 ['#tH','#tM','#tS'].forEach(s => $(s).addEventListener('input', setTotal));
